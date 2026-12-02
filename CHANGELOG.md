@@ -1,3 +1,10 @@
+## [7.7.3](https://github.com/xdy/twodsix-foundryvtt/compare/v7.7.2...v7.7.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* address ship sheet layout bugs ([#2038](https://github.com/xdy/twodsix-foundryvtt/issues/2038)) ([03ee6b2](https://github.com/xdy/twodsix-foundryvtt/commit/03ee6b24577e36d2071a490a8270752bf9971987))
+
 ## [7.7.2](https://github.com/xdy/twodsix-foundryvtt/compare/v7.7.1...v7.7.2) (2026-11-08)
 
 
