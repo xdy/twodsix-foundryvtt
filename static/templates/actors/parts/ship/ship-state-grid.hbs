@@ -89,8 +89,9 @@
         <textarea type="text" name="system.shipStats.armor.name" value="{{actor.system.shipStats.armor.name}}">{{~actor.system.shipStats.armor.name~}}</textarea>
       </span>
       <div class="ship-armor-value">
-        <p><input type="number" value="{{actor.system.shipStats.armor.value}}" name="system.shipStats.armor.value" placeholder="0" max = "{{actor.system.shipStats.armor.max}}" min = "0" step="1"/>/
-        <input type="number" value="{{actor.system.shipStats.armor.max}}" name="system.shipStats.armor.max" placeholder="0" min="0" step="1"/></p>
+        <p>
+          <input type="number" value="{{actor.system.shipStats.armor.value}}" name="system.shipStats.armor.value" placeholder="0" max = "{{actor.system.shipStats.armor.max}}" min = "0" step="1"/>/<input type="number" value="{{actor.system.shipStats.armor.max}}" name="system.shipStats.armor.max" placeholder="0" min="0" step="1"/>
+        </p>
         <span class="small-font"><p>{{localize "TWODSIX.Damage.Current"}}/{{localize "TWODSIX.Damage.Max"}}</p></span>
       </div>
   </div>
