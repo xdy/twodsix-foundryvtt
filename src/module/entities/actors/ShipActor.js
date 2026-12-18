@@ -16,12 +16,6 @@ import { TwodsixVehicleBaseActor } from './TwodsixVehicleBaseActor.js';
 export class ShipActor extends TwodsixVehicleBaseActor {
 
   /**
-   * Virtual crew actors, one per ship position id, each with the cache key it was built from.
-   * @type {Map<string, {key: string, actor: TwodsixActor}>}
-   */
-  _virtualCrew = new Map();
-
-  /**
    * Whether a position's actions are performed by its virtual crew (see getVirtualCrewActor): the ship allows actions
    * without an actor and no actor is assigned to the position.
    * @param {TwodsixItem} position  a ship_position item of this ship
@@ -53,42 +47,26 @@ export class ShipActor extends TwodsixVehicleBaseActor {
    * so the skill proxy and getBestSkill) find it.
    * Characteristics are left at their defaults, which give a DM of +0.
    * Because the actor is never saved its uuid is null, so pass the actor object down the roll chain instead.
-   * Each position gets its own actor, created on first use and rebuilt only when the ship's name or image, or the
-   * position's skill level, changes.
+   * A new actor is built on every call, so it always matches the ship's current name and image and the position's
+   * current skill level.  Call it once per action and pass that object along: the roll dialog and dice roll find
+   * its skill by item id, and each call gives the skill a new id.
    * @param {TwodsixItem} position  a ship_position item of this ship
    * @returns {TwodsixActor}
    */
   getVirtualCrewActor(position) {
-    const skillLevel = this.getUncrewedSkillLevel(position);
-    // e.g. "Beowulf Crew"; shown as the speaker on chat cards
-    const name = game.i18n.format("TWODSIX.Ship.NoActorCrewName", {shipName: this.name});
-    // Cache key built from every input that shapes the virtual actor.  JSON.stringify gives one comparable
-    // string without the false matches a separator could cause (e.g. a ship name containing "|").
-    // Nothing else needs to be in the key: characteristics of 7 give +0 under every ruleset, and a
-    // language change needs a reload anyway.
-    const key = JSON.stringify([skillLevel, name, this.img]);
-    // Build on first call for the position, and rebuild whenever an input changes.  The check is needed because
-    // Foundry updates this ShipActor and its positions in place, so _virtualCrew survives edits; without it a new
-    // skill level would be ignored until a reload.  Rebuild rather than patch the old actor: its skill values are
-    // calculated when it is created, and creating a new one is cheap.
-    let crew = this._virtualCrew.get(position.id);
-    if (crew?.key !== key) {
-      const untrainedSkill = buildUntrainedSkillData();
-      // BaseItem#prepareData names every untrained skill, so setting the name here would be overwritten; this flag
-      // makes it use "Uncrewed Skill" instead
-      untrainedSkill.flags.twodsix.uncrewedSkill = true;
-      untrainedSkill.system.value = skillLevel;
-      const actor = new Actor.implementation({
-        name: name,
-        type: "traveller",
-        img: this.img,
-        system: {untrainedSkill: untrainedSkill._id},
-        items: [untrainedSkill]
-      });
-      crew = {key, actor};
-      this._virtualCrew.set(position.id, crew);
-    }
-    return crew.actor;
+    const untrainedSkill = buildUntrainedSkillData();
+    // BaseItem#prepareData names every untrained skill, so setting the name here would be overwritten; this flag
+    // makes it use "Uncrewed Skill" instead
+    untrainedSkill.flags.twodsix.uncrewedSkill = true;
+    untrainedSkill.system.value = this.getUncrewedSkillLevel(position);
+    return new Actor.implementation({
+      // e.g. "Beowulf Crew"; shown as the speaker on chat cards
+      name: game.i18n.format("TWODSIX.Ship.NoActorCrewName", {shipName: this.name}),
+      type: "traveller",
+      img: this.img,
+      system: {untrainedSkill: untrainedSkill._id},
+      items: [untrainedSkill]
+    });
   }
 
   /** @override */

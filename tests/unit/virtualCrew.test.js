@@ -252,22 +252,21 @@ describe('ShipActor virtual crew', () => {
     expect(crew.system.skills.Astrogation).toBe(2);
   });
 
-  test('each position keeps its own actor until its skill level changes', () => {
+  test('each call builds a new actor from the current ship and position', () => {
     const shipActor = ship({positions: [position('Pilot'), position('Gunner', {modifier: 2})]});
     const pilot = shipActor.items.get('Pilot');
     const pilotCrew = shipActor.getVirtualCrewActor(pilot);
-    const gunnerCrew = shipActor.getVirtualCrewActor(shipActor.items.get('Gunner'));
-    expect(shipActor.getVirtualCrewActor(pilot)).toBe(pilotCrew);
-    expect(gunnerCrew).not.toBe(pilotCrew);
-    expect(gunnerCrew.getUntrainedSkill().system.value).toBe(3);
+    expect(shipActor.getVirtualCrewActor(pilot)).not.toBe(pilotCrew);
+    expect(shipActor.getVirtualCrewActor(shipActor.items.get('Gunner')).getUntrainedSkill().system.value).toBe(3);
 
     pilot.system.uncrewedSkillModifier = 1;
-    const rebuilt = shipActor.getVirtualCrewActor(pilot);
-    expect(rebuilt).not.toBe(pilotCrew);
-    expect(rebuilt.getUntrainedSkill().system.value).toBe(2);
+    expect(shipActor.getVirtualCrewActor(pilot).getUntrainedSkill().system.value).toBe(2);
 
     shipActor.system.defaultSkillLevel = 0;
-    expect(shipActor.getVirtualCrewActor(pilot).getUntrainedSkill().system.value).toBe(1);
+    shipActor.name = 'Gazelle';
+    const renamed = shipActor.getVirtualCrewActor(pilot);
+    expect(renamed.getUntrainedSkill().system.value).toBe(1);
+    expect(renamed.name).toBe('Gazelle Crew');
   });
 });
 
@@ -406,7 +405,9 @@ describe('performShipAction', () => {
     const shipActor = ship({positions: [position('Pilot', {actions: {fly: action}})]});
     expect(TwodsixShipSheet.performShipAction({}, 'Pilot', '', 'fly', shipActor)).toBe(true);
     const extra = TwodsixShipActions.availableMethods.skillRoll.action.mock.calls[0][1];
-    expect(extra.actor).toBe(shipActor.getVirtualCrewActor(shipActor.items.get('Pilot')));
+    expect(extra.actor.uuid).toBeNull();
+    expect(extra.actor.name).toBe('Beowulf Crew');
+    expect(extra.actor.getUntrainedSkill().system.value).toBe(1);
   });
 
   test('an uncrewed position still needs an actor when the ship does not allow it', () => {
