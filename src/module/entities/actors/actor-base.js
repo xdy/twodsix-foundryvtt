@@ -934,9 +934,10 @@ export default class TwodsixActor extends Actor {
         return (prevValue > currentValue) ? prev : current;
       });
     }
-    // If skill missing, try to use Untrained
+    // If skill missing, try to use Untrained.  getUntrainedSkill finds it by id or flag before falling back to the
+    // name, so this also works when the skill isn't named "Untrained" (e.g. a ship's virtual crew's "Uncrewed Skill")
     if (!skill) {
-      skill = this.itemTypes.skills.find((itm) => itm.name === game.i18n.localize("TWODSIX.Actor.Skills.Untrained"));
+      skill = this.getUntrainedSkill();
     }
     return skill;
   }

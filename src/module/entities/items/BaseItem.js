@@ -180,7 +180,9 @@ export default class TwodsixItem extends Item {
   prepareData() {
     super.prepareData();
     if (this.getFlag("twodsix", "untrainedSkill")) {
-      this.name = game.i18n.localize("TWODSIX.Actor.Skills.Untrained");
+      // Named here so the name follows the current language.  A ship's virtual crew (ShipActor#getVirtualCrewActor)
+      // also flags its untrained skill as uncrewed, so its roll dialog and chat card don't suggest the normal -3.
+      this.name = game.i18n.localize(this.getFlag("twodsix", "uncrewedSkill") ? "TWODSIX.Ship.UncrewedSkillName" : "TWODSIX.Actor.Skills.Untrained");
     }
   }
 

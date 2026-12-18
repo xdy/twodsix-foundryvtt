@@ -37,6 +37,8 @@ vi.mock('../../src/module/utils/sheetUtils', () => ({
 }));
 vi.mock('../../src/module/utils/targetModifiers', () => ({getTargetDMSelectObject: () => ({})}));
 vi.mock('../../src/module/utils/shipDamage', () => ({}));
+vi.mock('../../src/module/utils/ItemTemplate', () => ({default: class {}}));
+vi.mock('../../src/module/utils/showStatusIcons', () => ({applyAllStatusEffects: vi.fn(), checkForDamageStat: vi.fn()}));
 vi.mock('../../src/module/hooks/timeIntegration', () => ({}));
 vi.mock('../../src/module/hooks/updateFinances', () => ({}));
 vi.mock('../../src/module/i18n', () => ({}));
@@ -76,6 +78,8 @@ let TwodsixShipSheet;
 let onChatCardAction;
 let getControlledTraveller;
 let getSkillFromSelectionKey;
+/** Runs the real TwodsixItem#prepareData on a fake item, as Foundry does when it builds an actor's items */
+let prepareItem;
 
 /**
  * Minimal stand-in for Foundry's Actor.  An actor built without an _id is unsaved, so (as in Foundry) it and its
@@ -105,6 +109,7 @@ class FakeActor {
       uuid: this.uuid ? `${this.uuid}.Item.${data._id}` : null,
       getFlag: (scope, key) => data.flags?.[scope]?.[key]
     }));
+    this._items.forEach(item => prepareItem(item));
     this.items = {
       get: id => this._items.find(item => item.id === id),
       find: predicate => this._items.find(predicate),
@@ -133,6 +138,9 @@ class FakeActor {
 
 beforeAll(async () => {
   vi.stubGlobal('Actor', FakeActor);
+  vi.stubGlobal('Item', class {
+    prepareData() {}
+  });
   vi.stubGlobal('game', {
     i18n: {
       lang: 'en',
@@ -172,6 +180,8 @@ beforeAll(async () => {
   ({onChatCardAction} = await import('../../src/module/entities/TwodsixChat.js'));
   ({getControlledTraveller} = await import('../../src/module/sheets/TwodsixVehicleSheet.js'));
   ({getSkillFromSelectionKey} = await import('../../src/module/utils/utils.js'));
+  const {default: BaseItem} = await import('../../src/module/entities/items/BaseItem.js');
+  prepareItem = item => BaseItem.prototype.prepareData.call(item);
 
   // What `new Actor.implementation(...)` builds: a traveller whose skill proxy is prepared, as Foundry would
   FakeActor.implementation = class extends TwodsixActor {
@@ -237,6 +247,7 @@ describe('ShipActor virtual crew', () => {
     expect(crew.name).toBe('Beowulf Crew');
     expect(crew.img).toBe('ship.webp');
     expect(crew.getUntrainedSkill().system.value).toBe(2);
+    expect(crew.getUntrainedSkill().name).toBe('Uncrewed Skill');
     expect(crew.system.skills.Pilot).toBe(2);
     expect(crew.system.skills.Astrogation).toBe(2);
   });
@@ -266,10 +277,10 @@ describe('skill selection', () => {
     const crew = shipActor.getVirtualCrewActor(shipActor.items.get('Pilot'));
     const skill = crew.getUntrainedSkill();
     const rollSettings = new TwodsixRollSettings({}, skill, null, crew);
-    await rollSettings._throwDialog('Untrained', skill);
+    await rollSettings._throwDialog(skill.name, skill);
 
     const dialogData = foundry.applications.handlebars.renderTemplate.mock.calls[0][1];
-    expect(dialogData.skillsList).toEqual({[skill.id]: 'Untrained (1)'});
+    expect(dialogData.skillsList).toEqual({[skill.id]: 'Uncrewed Skill (1)'});
     expect(dialogData.initialSkill).toBe(skill.id);
   });
 
@@ -293,6 +304,13 @@ describe('skill selection', () => {
     fromUuidSync.mockReturnValue(other);
     expect(getSkillFromSelectionKey('Actor.other.Item.x', actor)).toBe(other);
     expect(fromUuidSync).toHaveBeenCalledWith('Actor.other.Item.x');
+  });
+
+  test('a missing formula skill falls back to the untrained skill by id, not by name', () => {
+    const actor = traveller();
+    const untrained = actor.getUntrainedSkill();
+    untrained.name = 'Jack of All Trades';
+    expect(actor.getBestSkill('Pilot', false)).toBe(untrained);
   });
 
   test('the roll uses the skill chosen in the dialog for an unsaved actor', () => {
@@ -340,11 +358,14 @@ describe('ship actions by the virtual crew', () => {
     const skill = crew.getUntrainedSkill();
     skill.skillRoll = vi.fn().mockResolvedValue('rolled');
 
+    // The crew has no Pilot skill, so getBestSkill falls back to its untrained skill ("Uncrewed Skill")
     expect(await TwodsixShipActions.skillRoll('Pilot 8+', extra(shipActor, crew))).toBe('rolled');
     const options = skill.skillRoll.mock.calls[0][1];
     expect(options.flags.actorUUID).toBe(shipActor.uuid);
     expect(options.flags.tokenUUID).toBe(shipActor.uuid);
     expect(options.rollModifiers.skillValue).toBe(1);
+    // The skill name shown on the dialog title and chat card
+    expect(options.skillName).toBe('Uncrewed Skill');
   });
 
   test('component actions hand the virtual crew to the component', async () => {
