@@ -5026,7 +5026,7 @@ input.red {
   min-height: 5ch;
 }
 
-h4 {
+h4:not([class*="settings"] h4) {
   font-family: Asap, sans-serif;
 }
 
