@@ -1,3 +1,10 @@
+## [7.7.4](https://github.com/xdy/twodsix-foundryvtt/compare/v7.7.3...v7.7.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* Settings headers in sidebar overflowing ([#2043](https://github.com/xdy/twodsix-foundryvtt/issues/2043)) ([b7c3961](https://github.com/xdy/twodsix-foundryvtt/commit/b7c396181dfced240198ffa91b6ccb5278c4f84d)), closes [#2042](https://github.com/xdy/twodsix-foundryvtt/issues/2042)
+
 ## [7.7.3](https://github.com/xdy/twodsix-foundryvtt/compare/v7.7.2...v7.7.3) (2026-12-02)
 
 
