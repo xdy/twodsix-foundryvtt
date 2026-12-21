@@ -8,6 +8,10 @@
         <div class="ship-position-box">
           {{#each shipPosition.system.actors as |actor|}}
             <img src="{{actor.img}}" draggable="true" class="ship-position-actor-token" data-drag="actor" data-id="{{actor.id}}" width="40" height="40" alt="{{actor.name}}" data-tooltip="{{actor.name}}" data-action="selectShipActor">
+          {{else}}
+            {{#with (lookup @root.uncrewedTooltips shipPosition.id) as |uncrewedTooltip|}}
+              <span class="ship-position-uncrewed" data-tooltip="{{uncrewedTooltip}}"><i class="fa-solid fa-user-slash"></i></span>
+            {{/with}}
           {{/each}}
           <span class="fa-solid fa-copy ship-position-copy" data-action="copyPosition" data-tooltip='{{localize "TWODSIX.Ship.CopyPosition"}}'></span>
           <span class="fa-solid fa-trash ship-position-delete" data-action="deletePosition" data-tooltip='{{localize "TWODSIX.Ship.DeletePosition"}}'></span>
@@ -26,6 +30,18 @@
       <div class="ship-position-box ship-position-add-box">
           <i class="fa fa-plus ship-position-add-position"></i><br>
           {{localize "TWODSIX.Ship.AddShipPosition"}}
+      </div>
+    </div>
+    <div class="drag ship-position">
+      <div class="ship-position-box">
+          <label>{{localize "TWODSIX.Ship.AllowNoActorPositions"}}
+            <input type="checkbox" class="checkbox" name="system.shipAllowNoActorPositions" {{checked actor.system.shipAllowNoActorPositions}} data-dtype="Boolean" />
+          </label>
+          {{#if actor.system.shipAllowNoActorPositions}}
+            <label data-tooltip='{{localize "TWODSIX.Ship.NoActorSkillLevelTooltip"}}'>{{localize "TWODSIX.Ship.NoActorSkillLevel"}}
+              <input type="number" step="1" class="untrained-skill-input battle-input" value="{{actor.system.defaultSkillLevel}}" name="system.defaultSkillLevel" />
+            </label>
+          {{/if}}
       </div>
     </div>
   </div>

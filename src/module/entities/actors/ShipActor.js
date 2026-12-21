@@ -3,16 +3,71 @@ import { updateShipFinances } from '../../hooks/updateFinances';
 import { generateShipDamageReport } from '../../utils/shipDamage';
 import { TwodsixShipActions } from '../../utils/TwodsixShipActions';
 import { roundToMaxDecimals } from '../../utils/utils';
-import { getPower, getWeight } from './actor-base.js';
+import { buildUntrainedSkillData, getPower, getWeight } from './actor-base.js';
 import { TwodsixVehicleBaseActor } from './TwodsixVehicleBaseActor.js';
 
 /** @typedef {import("../TwodsixItem").default} TwodsixItem */
+/** @typedef {import("../TwodsixActor").default} TwodsixActor */
 
 /**
  * Actor document class for ship-type actors.
  * @extends {TwodsixVehicleBaseActor}
  */
 export class ShipActor extends TwodsixVehicleBaseActor {
+
+  /**
+   * Whether a position's actions are performed by its virtual crew (see getVirtualCrewActor): the ship allows actions
+   * without an actor and no actor is assigned to the position.
+   * @param {TwodsixItem} position  a ship_position item of this ship
+   * @returns {boolean}
+   */
+  isUncrewedPosition(position) {
+    return !!this.system.shipAllowNoActorPositions && !position.system.actors?.length;
+  }
+
+  /**
+   * Skill level used for a position's actions when it has no actor assigned: the ship's `system.defaultSkillLevel`
+   * plus the position's `system.uncrewedSkillModifier`.
+   * @param {TwodsixItem} position  a ship_position item of this ship
+   * @returns {number}
+   */
+  getUncrewedSkillLevel(position) {
+    // defaultSkillLevel is nullable (the input can be cleared), so fall back to the skill model's default, the
+    // normal untrained level (-3).  Use ?? rather than || because 0 is a valid skill level.
+    const defaultSkillLevel = this.system.defaultSkillLevel ?? CONFIG.Item.dataModels.skills.schema.getInitialValue().value;
+    return defaultSkillLevel + (position?.system.uncrewedSkillModifier ?? 0);
+  }
+
+  /**
+   * Get an in-memory (never saved) traveller that performs a ship position's actions when no actor is assigned
+   * to the position and `system.shipAllowNoActorPositions` is set.  Its only skill is its untrained skill, valued at
+   * getUncrewedSkillLevel(position), so every skill check uses that level.  The skill is flagged as uncrewed, so
+   * BaseItem#prepareData names it "Uncrewed Skill" in the roll dialog and chat card, because "Untrained" suggests
+   * the normal -3.  It is still flagged and referenced as the untrained skill, which is how getUntrainedSkill (and
+   * so the skill proxy and getBestSkill) find it.
+   * Characteristics are left at their defaults, which give a DM of +0.
+   * Because the actor is never saved its uuid is null, so pass the actor object down the roll chain instead.
+   * A new actor is built on every call, so it always matches the ship's current name and image and the position's
+   * current skill level.  Call it once per action and pass that object along: the roll dialog and dice roll find
+   * its skill by item id, and each call gives the skill a new id.
+   * @param {TwodsixItem} position  a ship_position item of this ship
+   * @returns {TwodsixActor}
+   */
+  getVirtualCrewActor(position) {
+    const untrainedSkill = buildUntrainedSkillData();
+    // BaseItem#prepareData names every untrained skill, so setting the name here would be overwritten; this flag
+    // makes it use "Uncrewed Skill" instead
+    untrainedSkill.flags.twodsix.uncrewedSkill = true;
+    untrainedSkill.system.value = this.getUncrewedSkillLevel(position);
+    return new Actor.implementation({
+      // e.g. "Beowulf Crew"; shown as the speaker on chat cards
+      name: game.i18n.format("TWODSIX.Ship.NoActorCrewName", {shipName: this.name}),
+      type: "traveller",
+      img: this.img,
+      system: {untrainedSkill: untrainedSkill._id},
+      items: [untrainedSkill]
+    });
+  }
 
   /** @override */
   async _preCreate(data, options, userId) {

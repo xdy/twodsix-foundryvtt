@@ -76,33 +76,36 @@ export class TwodsixShipActions {
     if (settings) {
       Object.assign(settings, {
         extraFlavor: game.i18n.localize("TWODSIX.Ship.MakesChatRollAction").replace("_ACTION_NAME_", extra.actionName || game.i18n.localize("TWODSIX.Ship.Unknown")).replace("_POSITION_NAME_", (extra.positionName || game.i18n.localize("TWODSIX.Ship.Unknown"))),
-        flags: {tokenUUID: extra.ship?.uuid}
+        flags: {
+          tokenUUID: extra.ship?.uuid,
+          // A virtual crew actor has no uuid, so chat card buttons (damage, chain, opposed) act through the ship
+          actorUUID: extra.actor?.uuid || extra.ship?.uuid
+        }
       });
       Object.assign(settings.rollModifiers, {item: extra.diceModifier ? parseInt(extra.diceModifier) : 0});
       const skill = settings.skill;
       delete settings.skill;
-      if (!settings.skillRoll) {
-        // Special case of characteristic roll
-        if (settings.rollModifiers.characteristic) {
-          extra.actor.characteristicRoll({
-            rollModifiers: settings.rollModifiers,
-            difficulty: settings.difficulty
-          }, true);
-        } else {
-          return false;
-        }
-      } else {
-        const options = await TwodsixRollSettings.create(showTrowDiag, settings, skill, extra.component, extra.actor);
-        if (!options.shouldRoll) {
-          return false;
-        }
-
-        if (extra.component) {
-          return await extra.component.skillRoll(false, options);
-        } else {
-          return await skill.skillRoll(false, options);
-        }
+      if (!settings.skillRoll && !settings.rollModifiers.characteristic) {
+        return false;
       }
+      if (!settings.skillRoll && !extra.component) {
+        // Special case of characteristic roll
+        return await extra.actor.characteristicRoll({
+          rollModifiers: settings.rollModifiers,
+          difficulty: settings.difficulty,
+          flags: settings.flags
+        }, true);
+      }
+
+      const options = await TwodsixRollSettings.create(showTrowDiag, settings, skill, extra.component, extra.actor);
+      if (!options.shouldRoll) {
+        return false;
+      }
+
+      if (extra.component) {
+        return await extra.component.skillRoll(false, options, true, {actor: extra.actor});
+      }
+      return await skill.skillRoll(false, options);
     } else {
       ui.notifications.error("TWODSIX.Ship.CannotParseArgument", {localize: true});
       return false;

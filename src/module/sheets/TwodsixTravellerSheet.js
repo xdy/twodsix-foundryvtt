@@ -352,8 +352,12 @@ export class TwodsixTravellerSheet extends foundry.applications.api.HandlebarsAp
 
     if (finances && typeof finances === "object") {
       for (const [key, value] of Object.entries(finances)) {
-        if (key === "financial-notes") continue;
-        if (typeof value !== "string") continue;
+        if (key === "financial-notes") {
+          continue;
+        }
+        if (typeof value !== "string") {
+          continue;
+        }
 
         // Use validator directly against the form input
         const isValid = TravellerData.getParsedFinanceText(value);

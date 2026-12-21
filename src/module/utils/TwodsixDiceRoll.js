@@ -5,7 +5,7 @@ import { advanceTime } from '../hooks/timeIntegration';
 import { advantageDisadvantageTerm } from '../i18n';
 import Crit from './crit';
 import { TwodsixRollSettings } from './TwodsixRollSettings';
-import { addSign, capitalizeFirstLetter, getKeyByValue, simplifySkillName } from './utils';
+import { addSign, capitalizeFirstLetter, getKeyByValue, getSkillFromSelectionKey, simplifySkillName } from './utils';
 
 const ATTACK_TYPE_LOCALIZATION_KEYS = {
   "auto-burst": "TWODSIX.Dialogs.ROFBurst",
@@ -57,7 +57,8 @@ export class TwodsixDiceRoll {
   constructor(rollSettings, actor, skill = null, item = null) {
     this.rollSettings = rollSettings;
     this.actor = actor;
-    this.skill = rollSettings.rollModifiers.selectedSkill ? fromUuidSync(rollSettings.rollModifiers.selectedSkill) : skill;
+    const selectedSkill = rollSettings.rollModifiers.selectedSkill;
+    this.skill = selectedSkill ? getSkillFromSelectionKey(selectedSkill, actor) : skill;
     this.item = item;
   }
 
@@ -371,6 +372,7 @@ export class TwodsixDiceRoll {
     const usingString = game.i18n.localize("TWODSIX.Actor.using");
     const difficulty = game.i18n.localize(getKeyByValue(difficultyList, this.rollSettings.difficulty));
     const showModifiers = game.settings.get('twodsix', 'showModifierDetails');
+    const formatModifier = value => Number.isFinite(value) ? addSign(value) || "0" : "&mdash;";
 
     //Initialize flavor strings
     let flavorText = ``;
@@ -399,7 +401,7 @@ export class TwodsixDiceRoll {
       flavorText += showModifiers ? `(${this.rollSettings.difficulty.target}+)` : ``;
       flavorTable += `<td class="centre">${this.rollSettings.difficulty.target}+</td></tr>`;
     } else {
-      const difficultyMod = addSign(this.rollSettings.difficulty.mod);
+      const difficultyMod = formatModifier(this.rollSettings.difficulty.mod);
       flavorText += showModifiers ? `(${difficultyMod})` : ``;
       flavorTable += `<td class="centre">${difficultyMod}</td></tr>`;
     }
@@ -413,7 +415,7 @@ export class TwodsixDiceRoll {
 
     //Skill Level
     if (this.skill) {
-      const skillValue = addSign(this.roll.data.actualSkillValue); //Allow for clamp of level
+      const skillValue = formatModifier(this.roll.data.actualSkillValue); //Allow for clamp of level
       flavorText += ` ${usingString} ${this.skill.name}` + (showModifiers ? `(${skillValue})` : ``) + ` ${game.i18n.localize("TWODSIX.itemTypes.skill")}`;
       flavorTable += `<tr><td>${game.i18n.localize("TWODSIX.Chat.Roll.SkillModifier")}</td><td>${this.skill.name}</td><td class="centre">${skillValue}</td></tr>`;
 
@@ -423,7 +425,7 @@ export class TwodsixDiceRoll {
     const attackTypeLocalizationKey = ATTACK_TYPE_LOCALIZATION_KEYS[attackType];
     if (attackType !== "single" && attackTypeLocalizationKey) {
       const attackModifier = this.rollSettings.rollModifiers.rof;
-      const attackModifierText = attackModifier ? addSign(attackModifier) : "";
+      const attackModifierText = formatModifier(attackModifier);
       flavorTable += `<tr><td>${game.i18n.localize("TWODSIX.Chat.Roll.Attack")}</td><td>${game.i18n.localize(attackTypeLocalizationKey)}</td><td class="centre">${attackModifierText}</td></tr>`;
     }
 
@@ -433,7 +435,7 @@ export class TwodsixDiceRoll {
       }
       const description = game.i18n.localize(`TWODSIX.Chat.Roll.${capitalizeFirstLetter(modifierName)}`);
       if (modifierName === "characteristic") {
-        const characteristicValue = addSign(this.actor.getCharacteristicModifier(this.rollSettings.rollModifiers.characteristic));
+        const characteristicValue = formatModifier(this.actor.getCharacteristicModifier(this.rollSettings.rollModifiers.characteristic));
         const charShortName = this.rollSettings.displayLabel;
         flavorText += (this.rollSettings.skillRoll ? ` &` : ` ${usingString}`) + ` ${charShortName}` + (showModifiers ? `(${characteristicValue})` : ``) + ` ${description}`;
         flavorTable += `<tr><td>${description}</td><td>${charShortName}</td><td class="centre">${characteristicValue}</td></tr>`;
@@ -482,8 +484,8 @@ export class TwodsixDiceRoll {
             break;
         }
         const modValue = modifierName === "item"
-          ? addSign(this.rollSettings.rollModifiers.item ?? 0) || "0"
-          : addSign(this.rollSettings.rollModifiers[modifierName]);
+          ? formatModifier(this.rollSettings.rollModifiers.item ?? 0)
+          : formatModifier(this.rollSettings.rollModifiers[modifierName]);
         flavorText += showModifiers ? `(${modValue})` : ``;
         flavorTable += `<td class="centre">${modValue}</td></tr>`;
       }
