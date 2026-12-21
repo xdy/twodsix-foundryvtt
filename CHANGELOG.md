@@ -1,3 +1,10 @@
+# [7.8.0](https://github.com/xdy/twodsix-foundryvtt/compare/v7.7.4...v7.8.0) (2026-12-21)
+
+
+### Features
+
+* Action temp actor for character-less ship role actions. ([#2040](https://github.com/xdy/twodsix-foundryvtt/issues/2040)) ([5acd91f](https://github.com/xdy/twodsix-foundryvtt/commit/5acd91f489d8e1242d40effee4df28837903d18c))
+
 ## [7.7.4](https://github.com/xdy/twodsix-foundryvtt/compare/v7.7.3...v7.7.4) (2026-12-20)
 
 
