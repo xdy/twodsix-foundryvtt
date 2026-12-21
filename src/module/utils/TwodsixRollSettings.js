@@ -539,11 +539,14 @@ export function getInitialSettingsFromFormula(parseString, actor) {
     if (!char && skill) {
       //Try to get characteristic key from skill
       characteristicKey = getKeyByValue(TWODSIX.CHARACTERISTICS, (skill.system).characteristic);
-    } else if (char && char !== "NONE") {
+    } else if (char && char.trim().toUpperCase() !== "NONE") {
       //find the most advantageous characteristic to use based on the displayed (custom) short label
-      const charOptions = char.split("|").map(str => str.trim());
+      const charOptions = char.split("|").map(str => str.trim().toUpperCase());
       let candidateCharObject = undefined;
-      const candidateCharObjects = charObjectArray.filter(ch => charOptions.includes(ch.displayShortLabel) || charOptions.includes(ch.shortLabel));
+      const candidateCharObjects = charObjectArray.filter(ch =>
+        charOptions.includes(ch.displayShortLabel?.trim().toUpperCase())
+        || charOptions.includes(ch.shortLabel?.trim().toUpperCase())
+      );
       if (candidateCharObjects.length > 0) {
         candidateCharObject = candidateCharObjects.reduce((prev, current) => (prev.mod > current.mod) ? prev : current);
       }

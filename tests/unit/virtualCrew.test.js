@@ -78,6 +78,7 @@ let TwodsixShipSheet;
 let onChatCardAction;
 let getControlledTraveller;
 let getSkillFromSelectionKey;
+let getInitialSettingsFromFormula;
 let BaseItem;
 /** Runs the real TwodsixItem#prepareData on a fake item, as Foundry does when it builds an actor's items */
 let prepareItem;
@@ -174,7 +175,7 @@ beforeAll(async () => {
 
   ({default: TwodsixActor} = await import('../../src/module/entities/actors/actor-base.js'));
   ({ShipActor} = await import('../../src/module/entities/actors/ShipActor.js'));
-  ({TwodsixRollSettings} = await import('../../src/module/utils/TwodsixRollSettings.js'));
+  ({TwodsixRollSettings, getInitialSettingsFromFormula} = await import('../../src/module/utils/TwodsixRollSettings.js'));
   ({TwodsixDiceRoll} = await import('../../src/module/utils/TwodsixDiceRoll.js'));
   ({TwodsixShipActions} = await import('../../src/module/utils/TwodsixShipActions.js'));
   ({TwodsixShipSheet} = await import('../../src/module/sheets/TwodsixShipSheet.js'));
@@ -268,6 +269,25 @@ describe('ShipActor virtual crew', () => {
     const renamed = shipActor.getVirtualCrewActor(pilot);
     expect(renamed.getUntrainedSkill().system.value).toBe(1);
     expect(renamed.name).toBe('Gazelle Crew');
+  });
+});
+
+describe('ship action formula characteristic parsing', () => {
+  test('matches characteristic labels case-insensitively', () => {
+    const shipActor = ship();
+    const crew = shipActor.getVirtualCrewActor(shipActor.items.get('Pilot'));
+    const warn = vi.spyOn(console, 'warn');
+
+    try {
+      const settings = getInitialSettingsFromFormula('None/Int 8+', crew);
+
+      expect(settings.skillRoll).toBe(false);
+      expect(settings.rollModifiers.characteristic).toBe('INT');
+      expect(settings.displayLabel).toBe('INT');
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
