@@ -78,6 +78,7 @@ let TwodsixShipSheet;
 let onChatCardAction;
 let getControlledTraveller;
 let getSkillFromSelectionKey;
+let BaseItem;
 /** Runs the real TwodsixItem#prepareData on a fake item, as Foundry does when it builds an actor's items */
 let prepareItem;
 
@@ -180,7 +181,7 @@ beforeAll(async () => {
   ({onChatCardAction} = await import('../../src/module/entities/TwodsixChat.js'));
   ({getControlledTraveller} = await import('../../src/module/sheets/TwodsixVehicleSheet.js'));
   ({getSkillFromSelectionKey} = await import('../../src/module/utils/utils.js'));
-  const {default: BaseItem} = await import('../../src/module/entities/items/BaseItem.js');
+  ({default: BaseItem} = await import('../../src/module/entities/items/BaseItem.js'));
   prepareItem = item => BaseItem.prototype.prepareData.call(item);
 
   // What `new Actor.implementation(...)` builds: a traveller whose skill proxy is prepared, as Foundry would
@@ -385,6 +386,149 @@ describe('ship actions by the virtual crew', () => {
 
     await TwodsixShipActions.skillRoll('None/INT 8+', extra(shipActor, crew));
     expect(crew.characteristicRoll.mock.calls[0][0].flags).toEqual({tokenUUID: shipActor.uuid, actorUUID: shipActor.uuid});
+  });
+
+  test('characteristic-only component actions keep component modifiers and do not select a skill', async () => {
+    const shipActor = ship();
+    const crew = shipActor.getVirtualCrewActor(shipActor.items.get('Pilot'));
+    const component = {
+      type: 'component',
+      name: 'Computer',
+      system: {rollModifier: 2},
+      skillRoll: vi.fn().mockResolvedValue('rolled')
+    };
+
+    await expect(TwodsixShipActions.skillRoll('None/INT 8+', extra(shipActor, crew, component))).resolves.toBe('rolled');
+
+    const [, options, , rollOptions] = component.skillRoll.mock.calls[0];
+    expect(options.skillRoll).toBe(false);
+    expect(options.itemRoll).toBe(true);
+    expect(options.rollModifiers.characteristic).toBe('INT');
+    expect(options.rollModifiers.item).toBe(2);
+    expect(rollOptions).toEqual({actor: crew});
+  });
+
+  test('a characteristic-only item roll does not fall back to the virtual crew skill', async () => {
+    const shipActor = ship();
+    const crew = shipActor.getVirtualCrewActor(shipActor.items.get('Pilot'));
+    const component = {
+      system: {useConsumableForAttack: ''},
+      _resolveSkillAndItem: vi.fn(async () => ({
+        skill: crew.getUntrainedSkill(),
+        item: {type: 'component'},
+        workingActor: crew
+      }))
+    };
+    const evaluateRoll = vi.spyOn(TwodsixDiceRoll.prototype, 'evaluateRoll').mockResolvedValue();
+    const sendToChat = vi.spyOn(TwodsixDiceRoll.prototype, 'sendToChat').mockResolvedValue();
+
+    try {
+      const roll = await BaseItem.prototype.skillRoll.call(component, false, {
+        skillRoll: false,
+        rollModifiers: {},
+        flags: {}
+      }, true, {actor: crew});
+
+      expect(roll.skill).toBeNull();
+    } finally {
+      evaluateRoll.mockRestore();
+      sendToChat.mockRestore();
+    }
+  });
+
+  test('an evaluated characteristic-only component roll applies its modifiers but not the crew skill', async () => {
+    const shipActor = ship({defaultSkillLevel: 3});
+    const crew = shipActor.getVirtualCrewActor(shipActor.items.get('Pilot'));
+    crew.system.characteristics.intelligence.mod = 1;
+    const component = {
+      type: 'component',
+      name: 'Computer',
+      actor: shipActor,
+      system: {rollModifier: 2, hits: 0, consumables: [], useConsumableForAttack: ''},
+      _resolveSkillAndItem: async (_tmpSettings, options) => ({
+        skill: options.actor.getUntrainedSkill(),
+        item: component,
+        workingActor: options.actor
+      }),
+      skillRoll: BaseItem.prototype.skillRoll
+    };
+    const originalRoll = globalThis.Roll;
+    const sendToChat = vi.spyOn(TwodsixDiceRoll.prototype, 'sendToChat').mockResolvedValue();
+    vi.stubGlobal('Roll', class {
+      constructor(formula, data) {
+        this.formula = formula;
+        this.data = data;
+      }
+
+      async evaluate() {
+        const modifiers = [...this.formula.matchAll(/([+-])\s*@(\w+)/g)].reduce((total, [, operator, key]) => {
+          return total + (operator === '-' ? -1 : 1) * this.data[key];
+        }, 0);
+        this.total = 7 + modifiers;
+        this.dice = [{results: [{result: 3, active: true}, {result: 4, active: true}]}];
+        return this;
+      }
+    });
+
+    try {
+      const result = await TwodsixShipActions.skillRoll('None/INT 8+', extra(shipActor, crew, component));
+
+      expect(result.roll.data).toMatchObject({characteristic: 1, item: 2});
+      expect(result.roll.formula).toContain('@characteristic');
+      expect(result.roll.formula).toContain('@item');
+      expect(result.roll.formula).not.toContain('@skillValue');
+      expect(result.roll.total).toBe(10);
+      expect(result.skill).toBeNull();
+    } finally {
+      sendToChat.mockRestore();
+      vi.stubGlobal('Roll', originalRoll);
+    }
+  });
+
+  test('the chat card displays zero skill, characteristic, and difficulty modifiers', async () => {
+    const shipActor = ship({defaultSkillLevel: 0});
+    const crew = shipActor.getVirtualCrewActor(shipActor.items.get('Pilot'));
+    const difficulty = {mod: 0, target: 8};
+    const rollSettings = new TwodsixRollSettings({
+      difficulty,
+      flags: {rollClass: 'Skill'},
+      rollModifiers: {characteristic: 'INT', appliedEffects: []}
+    }, crew.getUntrainedSkill(), null, crew);
+    const roll = {
+      data: {actualSkillValue: 0},
+      dice: [{values: [3, 4], total: 7}],
+      toMessage: vi.fn()
+    };
+    const diceRoll = new TwodsixDiceRoll(rollSettings, crew, crew.getUntrainedSkill());
+    diceRoll.roll = roll;
+    diceRoll.modifierList = ['characteristic'];
+    diceRoll.naturalTotal = 7;
+    diceRoll.effect = -1;
+
+    const originalShowModifiers = settings.showModifierDetails;
+    const originalDegreesOfSuccess = settings.useDegreesOfSuccess;
+    settings.showModifierDetails = true;
+    settings.useDegreesOfSuccess = 'none';
+
+    try {
+      await diceRoll.sendToChat(rollSettings.difficulties);
+      const flavor = roll.toMessage.mock.calls[0][0].flavor;
+
+      expect(flavor).toContain(`<td>${game.i18n.localize('TWODSIX.Chat.Roll.Difficulty')}</td><td>Average</td><td class="centre">0</td>`);
+      expect(flavor).toContain(`<td>${game.i18n.localize('TWODSIX.Chat.Roll.SkillModifier')}</td><td>Uncrewed Skill</td><td class="centre">0</td>`);
+      expect(flavor).toContain(`<td>${game.i18n.localize('TWODSIX.Chat.Roll.Characteristic')}</td><td>INT</td><td class="centre">0</td>`);
+    } finally {
+      if (originalShowModifiers === undefined) {
+        delete settings.showModifierDetails;
+      } else {
+        settings.showModifierDetails = originalShowModifiers;
+      }
+      if (originalDegreesOfSuccess === undefined) {
+        delete settings.useDegreesOfSuccess;
+      } else {
+        settings.useDegreesOfSuccess = originalDegreesOfSuccess;
+      }
+    }
   });
 });
 
