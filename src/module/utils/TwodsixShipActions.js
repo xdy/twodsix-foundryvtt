@@ -85,29 +85,27 @@ export class TwodsixShipActions {
       Object.assign(settings.rollModifiers, {item: extra.diceModifier ? parseInt(extra.diceModifier) : 0});
       const skill = settings.skill;
       delete settings.skill;
-      if (!settings.skillRoll) {
-        // Special case of characteristic roll
-        if (settings.rollModifiers.characteristic) {
-          extra.actor.characteristicRoll({
-            rollModifiers: settings.rollModifiers,
-            difficulty: settings.difficulty,
-            flags: settings.flags
-          }, true);
-        } else {
-          return false;
-        }
-      } else {
-        const options = await TwodsixRollSettings.create(showTrowDiag, settings, skill, extra.component, extra.actor);
-        if (!options.shouldRoll) {
-          return false;
-        }
-
-        if (extra.component) {
-          return await extra.component.skillRoll(false, options, true, {actor: extra.actor});
-        } else {
-          return await skill.skillRoll(false, options);
-        }
+      if (!settings.skillRoll && !settings.rollModifiers.characteristic) {
+        return false;
       }
+      if (!settings.skillRoll && !extra.component) {
+        // Special case of characteristic roll
+        return await extra.actor.characteristicRoll({
+          rollModifiers: settings.rollModifiers,
+          difficulty: settings.difficulty,
+          flags: settings.flags
+        }, true);
+      }
+
+      const options = await TwodsixRollSettings.create(showTrowDiag, settings, skill, extra.component, extra.actor);
+      if (!options.shouldRoll) {
+        return false;
+      }
+
+      if (extra.component) {
+        return await extra.component.skillRoll(false, options, true, {actor: extra.actor});
+      }
+      return await skill.skillRoll(false, options);
     } else {
       ui.notifications.error("TWODSIX.Ship.CannotParseArgument", {localize: true});
       return false;

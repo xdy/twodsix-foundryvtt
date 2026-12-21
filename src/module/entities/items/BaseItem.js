@@ -305,9 +305,9 @@ export default class TwodsixItem extends Item {
    */
   async skillRoll(showThrowDialog, tmpSettings, showInChat = true, options = {}) {
     const { skill: resolvedSkill, item, workingActor } = await this._resolveSkillAndItem(tmpSettings, options);
-    let skill = resolvedSkill;
+    let skill = tmpSettings?.skillRoll === false ? null : resolvedSkill;
 
-    if (!skill) {
+    if (!skill && tmpSettings?.skillRoll !== false) {
       if (!workingActor) {
         ui.notifications.error("TWODSIX.Errors.NoActorForSkillRoll", {localize: true});
         return;
